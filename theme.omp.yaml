@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json
 
-console_title_template: '{{ if .Root }}[root] {{ end }}{{ .Shell }} in {{ .Folder }}'
+console_title_template: '{{ if .Segments.Session.SSHSession }}[{{ if .Root }}root@{{ end }}{{ .HostName }}] {{ else if .Root }}[root] {{ end }}{{ .Shell }} in {{ .Folder }}'
 upgrade:
     source: cdn
     interval: 168h
@@ -16,11 +16,18 @@ blocks:
           background: '#0077c2'
           type: shell
           style: diamond
-        - template: '<parentBackground></>  '
+        - template: ' #'
           foreground: '#FFFB38'
           background: '#ef5350'
           type: root
-          style: diamond
+          style: powerline  
+          powerline_symbol: 
+        - template: '{{ if .SSHSession }} {{ .HostName }}{{ end }}'
+          foreground: '#e8e3f0'
+          background: '#5e548e'
+          type: session
+          style: powerline
+          powerline_symbol: 
         - properties:
             folder_icon: '  '
             home_icon: '~'
