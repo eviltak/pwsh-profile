@@ -11,7 +11,7 @@ blocks:
       alignment: left
       segments:
         - leading_diamond: ╭─
-          template: ' {{ .Name }}'
+          template: '{{ .Name }}'
           foreground: '#ffffff'
           background: '#0077c2'
           type: shell
