@@ -13,6 +13,9 @@ Set-PSReadLineKeyHandler -Chord Tab -Function MenuComplete
 
 Import-Module git-completion
 
+Import-Module "$PSScriptRoot/modules/CompletionTweaks" -Force
+Install-CompletionTweaks
+
 ### Environment variables
 $env:EDITOR = "vim"
 $env:SHELL = "pwsh"
