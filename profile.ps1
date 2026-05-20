@@ -1,3 +1,18 @@
+### Environment variables
+$env:EDITOR = "vim"
+$env:SHELL = "pwsh"
+# Required for zellij to use byte-reader path (raw VT bytes) instead of
+# ReadConsoleInput, which strips ESC from OSC replies on Windows.
+$env:TERM = "xterm-256color"
+$env:COLORTERM = "truecolor"
+
+# Skip interactive setup when stdout is redirected (non-interactive pwsh,
+# e.g., when sshd invokes `pwsh -c "<subsystem-or-command>"`). Prevents
+# profile output from corrupting SFTP/SCP binary protocol and from leaking
+# into `ssh host 'cmd'` output.
+# See: https://github.com/PowerShell/Win32-OpenSSH/issues/2402
+if ([Console]::IsOutputRedirected) { return }
+
 if ($env:SSH_CONNECTION) {
     Clear-Host
     # supports-hyperlinks (used by Copilot CLI etc.) disables OSC 8 on
@@ -18,11 +33,3 @@ Import-Module git-completion
 
 Import-Module "$PSScriptRoot/modules/CompletionTweaks" -Force
 Install-CompletionTweaks
-
-### Environment variables
-$env:EDITOR = "vim"
-$env:SHELL = "pwsh"
-# Required for zellij to use byte-reader path (raw VT bytes) instead of
-# ReadConsoleInput, which strips ESC from OSC replies on Windows.
-$env:TERM = "xterm-256color"
-$env:COLORTERM = "truecolor"
