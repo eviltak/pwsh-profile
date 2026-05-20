@@ -1,5 +1,8 @@
 if ($env:SSH_CONNECTION) {
     Clear-Host
+    # supports-hyperlinks (used by Copilot CLI etc.) disables OSC 8 on
+    # Windows unless WT_SESSION is set, which doesn't propagate over SSH.
+    $env:FORCE_HYPERLINK = "1"
 }
 
 oh-my-posh init pwsh --config "$PSScriptRoot/theme.omp.yaml" | Invoke-Expression
