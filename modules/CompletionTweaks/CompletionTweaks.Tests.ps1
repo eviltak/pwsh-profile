@@ -128,10 +128,12 @@ Describe 'Edit-CompletionResult: path prefix preservation' {
         $r.CompletionMatches[0].CompletionText | Should -BeExactly 'C:\Users\foo\pwsh-profile'
     }
 
-    It 'preserves outer quotes around a path with spaces' {
+    It 'preserves outer quotes that the engine added around a space-containing path' {
+        # User types '~\My D' unquoted; engine expands ~ and auto-quotes the
+        # completion because the result contains a space.
         $c = New-Completion `
             -Matches @(New-Match -CompletionText "'C:\Users\foo\My Documents'" -ResultType ProviderContainer)
-        $r = Edit-CompletionResult -Completion $c -TypedText "'~\My D'"
+        $r = Edit-CompletionResult -Completion $c -TypedText '~\My D'
         $r.CompletionMatches[0].CompletionText | Should -BeExactly "'~\My Documents'"
     }
 
@@ -139,6 +141,37 @@ Describe 'Edit-CompletionResult: path prefix preservation' {
         $c = New-Completion -Matches @(New-Match -CompletionText '$myvar' -ResultType Variable)
         $r = Edit-CompletionResult -Completion $c -TypedText '$my'
         $r.CompletionMatches[0].CompletionText | Should -BeExactly '$myvar'
+    }
+
+    It 'preserves multi-segment completions when typed text has no expansion site (git-completion bug)' {
+        # git-completion can collapse single-child paths, returning a completion
+        # several segments deeper than the typed prefix. Splitting on the last
+        # separator would discard the intermediate segments.
+        $c = New-Completion `
+            -Matches @(New-Match -CompletionText 'foo\bar\baz\file.txt' -ResultType ProviderItem)
+        $r = Edit-CompletionResult -Completion $c -TypedText 'foo\ba'
+        $r.CompletionMatches[0].CompletionText | Should -BeExactly 'foo\bar\baz\file.txt'
+    }
+
+    It 'treats single-quoted $ as literal (no rewrite)' {
+        $c = New-Completion `
+            -Matches @(New-Match -CompletionText '$lit\bar\baz\file.txt' -ResultType ProviderItem)
+        $r = Edit-CompletionResult -Completion $c -TypedText "'`$lit\ba'"
+        $r.CompletionMatches[0].CompletionText | Should -BeExactly '$lit\bar\baz\file.txt'
+    }
+
+    It 'treats single-quoted ~ as literal (no rewrite)' {
+        $c = New-Completion `
+            -Matches @(New-Match -CompletionText '~\bar\baz\file.txt' -ResultType ProviderItem)
+        $r = Edit-CompletionResult -Completion $c -TypedText "'~\ba'"
+        $r.CompletionMatches[0].CompletionText | Should -BeExactly '~\bar\baz\file.txt'
+    }
+
+    It 'treats backtick-escaped $ as literal (no rewrite)' {
+        $c = New-Completion `
+            -Matches @(New-Match -CompletionText '$lit\bar\baz\file.txt' -ResultType ProviderItem)
+        $r = Edit-CompletionResult -Completion $c -TypedText '`$lit\ba'
+        $r.CompletionMatches[0].CompletionText | Should -BeExactly '$lit\bar\baz\file.txt'
     }
 }
 
@@ -297,6 +330,21 @@ Describe 'Internal helpers' -Tag 'Internal' {
             (Split-QuotedText '"foo"').Quote | Should -BeExactly '"'
             (Split-QuotedText 'foo').Inner   | Should -BeExactly 'foo'
             (Split-QuotedText 'foo').Quote   | Should -BeExactly ''
+        }
+    }
+
+    It 'Test-HasExpansionSite distinguishes literal vs expanded forms' {
+        InModuleScope CompletionTweaks {
+            Test-HasExpansionSite '$env:USERPROFILE\foo' | Should -BeTrue
+            Test-HasExpansionSite '$HOME\foo'            | Should -BeTrue
+            Test-HasExpansionSite '~\foo'                | Should -BeTrue
+            Test-HasExpansionSite '~/foo'                | Should -BeTrue
+            Test-HasExpansionSite "'`$HOME\foo'"         | Should -BeFalse
+            Test-HasExpansionSite "'~\foo'"              | Should -BeFalse
+            Test-HasExpansionSite '`$HOME\foo'           | Should -BeFalse
+            Test-HasExpansionSite 'foo\bar'              | Should -BeFalse
+            Test-HasExpansionSite 'C:\Users\foo'         | Should -BeFalse
+            Test-HasExpansionSite ''                     | Should -BeFalse
         }
     }
 }

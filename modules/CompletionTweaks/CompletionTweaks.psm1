@@ -18,6 +18,24 @@ function Split-QuotedText {
     @{ Inner = $Text; Quote = '' }
 }
 
+# True if $Text contains a real expansion site (variable or leading ~ on a
+# bareword). Uses the parser so single-quoted strings and backtick-escaped
+# '$'/'~' are correctly recognised as literal.
+function Test-HasExpansionSite {
+    param([string]$Text)
+    if (-not $Text) { return $false }
+    $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$null, [ref]$null)
+    if ($null -ne $ast.Find({ $args[0] -is [System.Management.Automation.Language.VariableExpressionAst] }, $true)) {
+        return $true
+    }
+    $null -ne $ast.Find({
+        $n = $args[0]
+        $n -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+        $n.StringConstantType -eq [System.Management.Automation.Language.StringConstantType]::BareWord -and
+        $n.Value -match '^~[/\\]'
+    }, $true)
+}
+
 # Transforms a single CompletionResult:
 #   Command:                    strip trailing '.exe' (skip if user typed it).
 #   ProviderItem / Container:   replace completion's parent dir with typed parent
@@ -60,7 +78,11 @@ function Convert-CompletionMatch {
         { $_ -eq [System.Management.Automation.CompletionResultType]::ProviderItem -or $_ -eq [System.Management.Automation.CompletionResultType]::ProviderContainer } {
             $typedSep = Get-LastPathSeparatorIndex $typedInner
             $compSep = Get-LastPathSeparatorIndex $compInner
-            if ($typedSep -ge 0 -and $compSep -ge 0 -and $compSep -lt ($compInner.Length - 1)) {
+            # Only rewrite when the typed text actually has an expansion site;
+            # otherwise we'd collapse multi-segment completions like
+            # git-completion's 'foo\ba' -> 'foo\bar\baz\file.txt'.
+            if ($typedSep -ge 0 -and $compSep -ge 0 -and $compSep -lt ($compInner.Length - 1) -and
+                (Test-HasExpansionSite $TypedText)) {
                 $typedDir = $typedInner.Substring(0, $typedSep + 1)
                 $leaf = $compInner.Substring($compSep + 1)
                 $compInner = $typedDir + $leaf
