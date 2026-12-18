@@ -55,6 +55,8 @@ alt + shift + f         : komorebic toggle-monocle
 # Window manager options
 alt + shift + r         : komorebic retile
 alt + p                 : komorebic toggle-pause
+win + shift + m          : komorebic manage
+win + shift + alt + m    : komorebic unmanage
 
 # Layouts
 alt + x                 : komorebic flip-layout horizontal
